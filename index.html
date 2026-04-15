@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrindTracker Ultimate</title>
+
+<style>
+body { margin:0; font-family:sans-serif; background:#0f172a; color:white; text-align:center; }
+
+input, select, button {
+  width:90%;
+  padding:12px;
+  margin-top:10px;
+  border:none;
+  border-radius:10px;
+}
+
+button { background:#22c55e; color:white; }
+
+.card {
+  background:#1e293b;
+  padding:15px;
+  border-radius:12px;
+  margin:15px;
+}
+
+.log {
+  background:#020617;
+  padding:10px;
+  margin-top:10px;
+  border-radius:10px;
+}
+
+.del-btn { background:#ef4444; margin-top:5px; }
+
+.nav {
+  position:fixed;
+  bottom:0;
+  width:100%;
+  background:#020617;
+  display:flex;
+  justify-content:space-around;
+}
+
+.nav button { background:none; color:white; }
+
+.streak { color:#22c55e; }
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage">
+<h2>🔐 Login</h2>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<h2>🔥 GrindTracker</h2>
+
+<h3 class="streak" id="streak"></h3>
+
+<div id="home">
+<div class="card">
+
+<input type="time" id="start">
+<select id="startampm"><option>AM</option><option>PM</option></select>
+
+<input type="time" id="end">
+<select id="endampm"><option>AM</option><option>PM</option></select>
+
+<input id="task" placeholder="Task">
+
+<button onclick="addTask()">Add Task</button>
+<button onclick="aiSuggest()">AI Suggestion</button>
+
+</div>
+</div>
+
+<div id="history" style="display:none;">
+<div class="card">
+<div id="logs"></div>
+</div>
+</div>
+
+<div id="future" style="display:none;">
+<div class="card">
+<input type="date" id="fdate">
+<input id="fplan" placeholder="Future plan">
+<button onclick="addFuture()">Add</button>
+</div>
+<div id="futureLogs"></div>
+</div>
+
+</div>
+
+<!-- NAV -->
+<div class="nav">
+<button onclick="showTab('home')">🏠</button>
+<button onclick="showTab('history')">📜</button>
+<button onclick="showTab('future')">🚀</button>
+</div>
+
+<script>
+
+// LOGIN
+function login(){
+  if(username.value==="krishna" && password.value==="1234"){
+    loginPage.style.display="none";
+    app.style.display="block";
+  } else alert("Wrong");
+}
+
+// STORAGE
+let today = new Date().toDateString();
+let data = JSON.parse(localStorage.getItem("data")) || {};
+let future = JSON.parse(localStorage.getItem("future")) || {};
+
+// STREAK
+let streak = localStorage.getItem("streak") || 0;
+let last = localStorage.getItem("last");
+
+if(last !== today){
+  streak++;
+  localStorage.setItem("streak", streak);
+  localStorage.setItem("last", today);
+}
+
+streak.innerText = "🔥 Streak: " + streak;
+
+// NOTIFICATION
+setInterval(()=>{
+  let n = new Date();
+  if(n.getHours()==6 && n.getMinutes()==0){
+    alert("🔥 Wake up bro!");
+  }
+},60000);
+
+// TIME
+function convertTo24(t,a){
+  let [h,m]=t.split(":").map(Number);
+  if(a==="PM" && h!==12) h+=12;
+  if(a==="AM" && h===12) h=0;
+  return h+":"+m;
+}
+
+function format12(t){
+  let [h,m]=t.split(":").map(Number);
+  let ap=h>=12?"PM":"AM";
+  let hr=h%12||12;
+  return hr+":"+m+" "+ap;
+}
+
+// ADD
+function addTask(){
+  let s=convertTo24(start.value,startampm.value);
+  let e=convertTo24(end.value,endampm.value);
+  let t=task.value;
+
+  if(!s||!e||!t) return alert("Fill");
+
+  if(!data[today]) data[today]=[];
+  data[today].push({s,e,t});
+
+  localStorage.setItem("data",JSON.stringify(data));
+  display();
+}
+
+// DELETE
+function del(d,i){
+  data[d].splice(i,1);
+  localStorage.setItem("data",JSON.stringify(data));
+  display();
+}
+
+// DISPLAY
+function display(){
+  logs.innerHTML="";
+  Object.keys(data).reverse().forEach(d=>{
+    logs.innerHTML+=`<b>${d}</b>`;
+    data[d].forEach((x,i)=>{
+      logs.innerHTML+=`
+      <div class="log">
+      ${format12(x.s)} - ${format12(x.e)}<br>
+      ${x.t}
+      <button class="del-btn" onclick="del('${d}',${i})">Delete</button>
+      </div>`;
+    });
+  });
+}
+
+// FUTURE
+function addFuture(){
+  let d=fdate.value;
+  let t=fplan.value;
+  if(!future[d]) future[d]=[];
+  future[d].push(t);
+  localStorage.setItem("future",JSON.stringify(future));
+  showFuture();
+}
+
+function showFuture(){
+  futureLogs.innerHTML="";
+  for(let d in future){
+    futureLogs.innerHTML+=`<b>${d}</b>`;
+    future[d].forEach(x=>{
+      futureLogs.innerHTML+=`<div class="log">${x}</div>`;
+    });
+  }
+}
+
+// NAV
+function showTab(t){
+  home.style.display=t==="home"?"block":"none";
+  history.style.display=t==="history"?"block":"none";
+  future.style.display=t==="future"?"block":"none";
+  if(t==="history") display();
+}
+
+// AI
+function aiSuggest(){
+  let h=new Date().getHours();
+  let msg = h<6?"Sleep":
+            h<10?"Gym":
+            h<14?"Study":
+            h<18?"Work":
+            "Relax";
+  alert("🤖 "+msg);
+}
+
+display();
+showFuture();
+
+</script>
+
+</body>
+</html>
